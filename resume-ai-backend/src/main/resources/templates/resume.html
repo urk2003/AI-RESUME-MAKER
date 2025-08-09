@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>AI Resume Generator</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Merriweather:wght@400;700&family=Manrope:wght@400;600;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        :root{
+            --brand:#004d99;--brand-2:#0084ff;--muted:#666;--b:#e7e7e7;
+            --bg:#fff;--text:#222;--heading:#004d99;--accent:#0066cc;--chip:#f7f9fc;--chip-b:#e7e7e7;
+            --name-size:1.8rem;--font:Inter,system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+        }
+        *{box-sizing:border-box}
+        body{font-family:var(--font);background:#f0f4f8;color:var(--text);margin:0;line-height:1.6}
+        header{background:linear-gradient(to right,var(--brand),var(--brand-2));color:#fff;padding:26px 20px;text-align:center}
+        main{max-width:1150px;margin:22px auto;padding:0 16px}
+        .grid{display:grid;grid-template-columns: 1fr 1fr; gap:20px; align-items:start}
+        .panel{background:#fff;border:1px solid #e2ecf7;border-radius:12px;padding:16px;box-shadow:0 4px 14px rgba(0,0,0,.06)}
+        textarea{width:100%;padding:12px;margin:10px 0 12px;border:1px solid #ccc;border-radius:8px;font-size:16px;height:140px}
+        select, .select{padding:10px 12px;border:1px solid #d6d6d6;border-radius:8px;background:#fff}
+        button{background:var(--brand);color:#fff;padding:10px 14px;border:none;border-radius:8px;cursor:pointer;transition:.2s}
+        button:hover{background:#0066cc}
+        .ghost{background:#f2f6fb;color:#0b3d77;border:1px solid #d8e6fb}
+        .ghost:hover{background:#e8f1ff}
+        .toolbar{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0 0}
+        .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+        .muted{color:#666}.small{font-size:.92rem}
+        .hr{height:1px;background:var(--b);margin:14px 0}
+
+        /* Resume card container */
+        #resumeCard{background:var(--bg);border:1px solid var(--b);border-radius:12px;padding:0;overflow:hidden}
+
+        /* content area that changes per template */
+        .resume-inner{padding:24px}
+
+        /* Header + common elements */
+        .top{display:flex;justify-content:space-between;gap:16px;align-items:baseline}
+        .name{font-size:var(--name-size);font-weight:700}
+        .contact{font-size:.95rem;color:#222}
+        h3{color:var(--heading);margin:18px 0 8px}
+        ul{padding-left:20px;margin:8px 0}
+        .item{margin:12px 0}
+
+        /* Editable highlighting */
+        .editable[contenteditable="true"]{outline:2px dashed #b8d3ff;border-radius:6px;padding:2px 4px}
+
+        /* Control buttons inside resume */
+        .right-actions{display:flex;gap:8px;flex-wrap:wrap;padding:14px;border-bottom:1px solid var(--b);background:#fafbfd}
+        .controls{display:flex;gap:8px;margin:8px 0}
+        .danger{background:#e74c3c}.danger:hover{background:#c0392b}
+        .success{background:#2ecc71}.success:hover{background:#27ae60}
+        .hidden{display:none}
+
+        /* Sidebar layout frame (used by some templates) */
+        .layout-sidebar{display:grid;grid-template-columns: 290px 1fr}
+        .sidebar{padding:22px;border-right:1px solid var(--b);background:#fbfdff}
+        .main{padding:24px}
+        .chip{display:inline-block;background:var(--chip);border:1px solid var(--chip-b);border-radius:999px;padding:6px 10px;margin:6px 6px 0 0}
+
+        /* ---------- THE 10 TEMPLATES ---------- */
+
+        /* T1 – Classic Blue (default) */
+        .t1{--bg:#fff;--heading:#004d99;--accent:#004d99;--name-size:1.9rem}
+        .t1 .name{letter-spacing:.2px}
+        .t1 .right-actions{background:linear-gradient(90deg,#f7fbff,transparent)}
+
+        /* T2 – Minimal Black */
+        .t2{--bg:#fff;--heading:#111;--accent:#111;--name-size:1.9rem;--font:Source Sans 3,system-ui,sans-serif}
+        .t2 .resume-inner{padding-top:12px}
+        .t2 .name{font-weight:800}
+        .t2 h3{border-bottom:2px solid #111;padding-bottom:4px}
+
+        /* T3 – Emerald */
+        .t3{--bg:#ffffff;--heading:#0f7b6c;--accent:#0f7b6c;--name-size:2rem;--font:Manrope,system-ui,sans-serif}
+        .t3 .name{letter-spacing:.3px}
+        .t3 h3{color:#0f7b6c}
+        .t3 .right-actions{background:#f0faf8}
+
+        /* T4 – Serif Pro */
+        .t4{--bg:#fff;--heading:#2b3a67;--accent:#2b3a67;--name-size:2.1rem;--font:Merriweather,Georgia,serif}
+        .t4 .contact{font-style:italic}
+        .t4 h3{letter-spacing:.5px;text-transform:uppercase;font-size:.95rem}
+
+        /* T5 – Slate */
+        .t5{--bg:#fff;--heading:#334155;--accent:#334155;--name-size:1.9rem}
+        .t5 .resume-inner{padding:22px 28px}
+        .t5 h3{border-left:4px solid #334155;padding-left:8px}
+
+        /* T6 – Sidebar Cobalt */
+        .t6 .resume-inner{padding:0}
+        .t6 .name{font-size:2rem}
+        .t6 .sidebar{background:#0b3d77;color:#eaf2ff;border-right:none}
+        .t6 .sidebar .name,.t6 .sidebar .editable{color:#fff}
+        .t6 h3{color:#0b3d77}
+        .t6 .contact{color:#eaf2ff}
+
+        /* T7 – Sidebar Graphite */
+        .t7 .resume-inner{padding:0}
+        .t7 .sidebar{background:#1f2937;color:#e5e7eb;border-right:none}
+        .t7 .sidebar .name,.t7 .sidebar .editable{color:#fff}
+        .t7 h3{color:#1f2937}
+        .t7 .contact{color:#e5e7eb}
+
+        /* T8 – Sidebar Mint */
+        .t8 .resume-inner{padding:0}
+        .t8 .sidebar{background:#0f766e;color:#d1fae5;border-right:none}
+        .t8 .sidebar .name,.t8 .sidebar .editable{color:#fff}
+        .t8 h3{color:#0f766e}
+        .t8 .contact{color:#d1fae5}
+
+        /* T9 – Accent Bar */
+        .t9{--bg:#fff}
+        .t9 .accent-bar{height:6px;background:linear-gradient(90deg,#2563eb,#06b6d4,#22c55e)}
+        .t9 h3{color:#2563eb}
+
+        /* T10 – Outline */
+        .t10{--bg:#ffffff}
+        .t10 .resume-inner{border:2px solid #111;border-radius:10px;margin:18px;padding:22px}
+        .t10 h3{border-bottom:1px dashed #111;padding-bottom:4px}
+
+        /* print safety */
+        @media print {
+            .editable[contenteditable="true"] { outline: none !important; }
+            .right-actions { display: none !important; }
+        }
+    </style>
+</head>
+<body>
+<header>
+    <h1><i class="fa-solid fa-wand-magic-sparkles"></i> AI Resume Generator</h1>
+    <div class="small" style="opacity:.95">Paste → Generate → <b>Edit</b> inline → Choose <b>Template</b> → Download PDF/JSON</div>
+</header>
+
+<main>
+    <div class="grid">
+        <!-- Left: Input + actions -->
+        <section class="panel">
+            <h3>Describe yourself</h3>
+            <p class="muted">Tip: include name, contact, a <b>skills:</b> line, and lines like
+                <code>Senior Dev @ Foo (2023-2025) - built APIs; led team</code>. Education like
+                <code>B.Tech, ABC University, 2022</code>.
+            </p>
+            <form th:action="@{/generate}" method="post" id="genForm">
+        <textarea name="userDescription" th:text="${resumeRequest.userDescription}"
+                  placeholder="Jane Doe
+jane@doe.com | +1 555 123 4567
+Backend engineer passionate about reliable systems.
+skills: Java, Spring Boot, PostgreSQL, Docker
+Senior Engineer @ Example (2023-2025) - built payments API; mentored 3 engineers
+B.Tech, ABC University, 2020"></textarea>
+
+                <div class="row">
+                    <label for="templateSelect" class="small muted">Template</label>
+                    <select id="templateSelect" class="select" onchange="applyTemplate(this.value)">
+                        <option value="t1">T1 — Classic Blue</option>
+                        <option value="t2">T2 — Minimal Black</option>
+                        <option value="t3">T3 — Emerald</option>
+                        <option value="t4">T4 — Serif Pro</option>
+                        <option value="t5">T5 — Slate</option>
+                        <option value="t6">T6 — Sidebar Cobalt</option>
+                        <option value="t7">T7 — Sidebar Graphite</option>
+                        <option value="t8">T8 — Sidebar Mint</option>
+                        <option value="t9">T9 — Accent Bar</option>
+                        <option value="t10">T10 — Outline</option>
+                    </select>
+                </div>
+
+                <div class="toolbar">
+                    <button type="submit"><i class="fa-solid fa-bolt"></i> Generate with AI</button>
+                    <button type="button" class="ghost" onclick="clearInput()"><i class="fa-regular fa-trash-can"></i> Clear</button>
+                </div>
+            </form>
+
+            <div th:if="${error}" style="color:#c0392b;margin-top:10px" th:text="${error}"></div>
+            <div class="hr"></div>
+            <div class="small muted">After generating, click <b>Edit</b> to tweak fields. Your chosen template is remembered.</div>
+        </section>
+
+        <!-- Right: Resume with templates -->
+        <section id="resumeCard" class="panel t1">
+            <div class="right-actions">
+                <button id="editToggle" type="button" onclick="toggleEdit(true)"><i class="fa-solid fa-pen-to-square"></i> Edit</button>
+                <button id="saveToggle" class="success hidden" type="button" onclick="toggleEdit(false)"><i class="fa-solid fa-lock"></i> Done</button>
+                <button type="button" onclick="downloadPDF()"><i class="fa-solid fa-file-arrow-down"></i> Download PDF</button>
+                <button type="button" class="ghost" onclick="downloadJSON()"><i class="fa-solid fa-download"></i> Download JSON</button>
+            </div>
+
+            <div th:if="${resumeData == null}" class="resume-inner muted">
+                Fill the form and click <b>Generate</b> to see your resume here. You can then edit it inline and choose a template.
+            </div>
+
+            <div th:if="${resumeData != null}" id="resumePreview" class="resume-inner">
+                <!-- T9 only -->
+                <div class="accent-bar" style="display:none"></div>
+
+                <!-- Switchable content container -->
+                <div id="contentFrame">
+                    <!-- Default (top layout) -->
+                    <div id="topLayout">
+                        <div class="top">
+                            <div id="name" class="name editable" contenteditable="false" th:text="${resumeData['name']}">Your Name</div>
+                            <div class="contact">
+                                <span id="email" class="editable" contenteditable="false" th:text="${resumeData['email']}">you@example.com</span> ·
+                                <span id="phone" class="editable" contenteditable="false" th:text="${resumeData['phone']}">+1 000 000 0000</span>
+                            </div>
+                        </div>
+
+                        <h3>Summary</h3>
+                        <p id="summary" class="editable" contenteditable="false" th:text="${resumeData['summary']}">Brief professional summary goes here.</p>
+
+                        <h3>Skills</h3>
+                        <ul id="skillsList">
+                            <li th:each="s : ${resumeData['skills']}">
+                                <span class="editable" contenteditable="false" th:text="${s}">Skill</span>
+                                <button class="danger small hidden" onclick="removeLi(event)" title="Remove"><i class="fa-solid fa-xmark"></i></button>
+                            </li>
+                        </ul>
+                        <div class="controls">
+                            <button id="addSkillBtn" class="ghost small hidden" type="button" onclick="addSkill()"><i class="fa-solid fa-plus"></i> Add Skill</button>
+                        </div>
+
+                        <h3>Experience</h3>
+
+                        <!-- If AI returns a LIST -->
+                        <div id="expWrap" th:if="${resumeData['experience'] instanceof T(java.util.List)}">
+                            <div class="item" th:each="e : ${resumeData['experience']}">
+                                <strong><span class="editable" contenteditable="false" th:text="${e['role']}">Role</span></strong>
+                                <div class="small">
+                                    <em><span class="editable" contenteditable="false" th:text="${e['company']}">Company</span></em> —
+                                    <span class="editable" contenteditable="false" th:text="${e['duration']}">2024–Present</span>
+                                </div>
+                                <ul>
+                                    <li th:each="b : ${e['bullets']}">
+                                        <span class="editable" contenteditable="false" th:text="${b}">Did thing</span>
+                                        <button class="danger small hidden" onclick="removeLi(event)" title="Remove bullet"><i class="fa-solid fa-xmark"></i></button>
+                                    </li>
+                                </ul>
+                                <div class="controls">
+                                    <button class="ghost small hidden" type="button" onclick="addBullet(this)"><i class="fa-solid fa-plus"></i> Bullet</button>
+                                    <button class="danger small hidden" type="button" onclick="removeBlock(this, 'experience')"><i class="fa-regular fa-trash-can"></i> Remove Experience</button>
+                                </div>
+                                <div class="hr"></div>
+                            </div>
+                            <button id="addExpBtn" class="ghost small hidden" type="button" onclick="addExperience()"><i class="fa-solid fa-plus"></i> Add Experience</button>
+                        </div>
+
+                        <!-- If AI (incorrectly) returns a MAP, still render it safely -->
+                        <div id="expWrapMap" th:if="${resumeData['experience'] instanceof T(java.util.Map)}" class="item">
+                            <strong><span class="editable" contenteditable="false" th:text="${resumeData['experience']['role']}">Role</span></strong>
+                            <div class="small">
+                                <em><span class="editable" contenteditable="false" th:text="${resumeData['experience']['company']}">Company</span></em> —
+                                <span class="editable" contenteditable="false" th:text="${resumeData['experience']['duration']}">2024–Present</span>
+                            </div>
+                            <ul>
+                                <li th:each="b : ${resumeData['experience']['bullets']}">
+                                    <span class="editable" contenteditable="false" th:text="${b}">Did thing</span>
+                                </li>
+                            </ul>
+                            <div class="hr"></div>
+                            <div class="small muted">Note: model returned a single experience object. You can add more using the editor.</div>
+                            <div class="controls">
+                                <button id="addExpBtn2" class="ghost small hidden" type="button" onclick="addExperience()"><i class="fa-solid fa-plus"></i> Add Experience</button>
+                            </div>
+                        </div>
+
+                        <h3>Education</h3>
+
+                        <!-- If AI returns a LIST -->
+                        <div id="eduWrap" th:if="${resumeData['education'] instanceof T(java.util.List)}">
+                            <div class="item" th:each="ed : ${resumeData['education']}">
+                                <strong><span class="editable" contenteditable="false" th:text="${ed['degree']}">Degree</span></strong>
+                                <div><em><span class="editable" contenteditable="false" th:text="${ed['school']}">School</span></em>,
+                                    <span class="editable" contenteditable="false" th:text="${ed['year']}">Year</span></div>
+                                <div class="controls">
+                                    <button class="danger small hidden" type="button" onclick="removeBlock(this, 'education')"><i class="fa-regular fa-trash-can"></i> Remove Education</button>
+                                </div>
+                                <div class="hr"></div>
+                            </div>
+                            <button id="addEduBtn" class="ghost small hidden" type="button" onclick="addEducation()"><i class="fa-solid fa-plus"></i> Add Education</button>
+                        </div>
+
+                        <!-- If AI (incorrectly) returns a MAP -->
+                        <div id="eduWrapMap" th:if="${resumeData['education'] instanceof T(java.util.Map)}" class="item">
+                            <strong><span class="editable" contenteditable="false" th:text="${resumeData['education']['degree']}">Degree</span></strong>
+                            <div><em><span class="editable" contenteditable="false" th:text="${resumeData['education']['school']}">School</span></em>,
+                                <span class="editable" contenteditable="false" th:text="${resumeData['education']['year']}">Year</span></div>
+                            <div class="hr"></div>
+                            <div class="small muted">Note: model returned a single education object. You can add more using the editor.</div>
+                            <div class="controls">
+                                <button id="addEduBtn2" class="ghost small hidden" type="button" onclick="addEducation()"><i class="fa-solid fa-plus"></i> Add Education</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Sidebar layout (for templates t6–t8) -->
+                    <div id="sidebarLayout" class="hidden layout-sidebar">
+                        <aside class="sidebar">
+                            <div class="name editable" contenteditable="false" id="name_sb" th:text="${resumeData['name']}">Your Name</div>
+                            <div class="small" style="margin-top:6px">
+                                <div><span class="editable" contenteditable="false" id="email_sb" th:text="${resumeData['email']}">you@example.com</span></div>
+                                <div><span class="editable" contenteditable="false" id="phone_sb" th:text="${resumeData['phone']}">+1 000 000 0000</span></div>
+                            </div>
+                            <h3>Skills</h3>
+                            <div id="skillsChips">
+                <span class="chip" th:each="s : ${resumeData['skills']}">
+                  <span class="editable" contenteditable="false" th:text="${s}">Skill</span>
+                </span>
+                            </div>
+                        </aside>
+                        <section class="main">
+                            <h3>Summary</h3>
+                            <p class="editable" contenteditable="false" id="summary_sb" th:text="${resumeData['summary']}">Brief professional summary goes here.</p>
+
+                            <h3>Experience</h3>
+                            <!-- render (list) -->
+                            <div id="expWrap_sb" th:if="${resumeData['experience'] instanceof T(java.util.List)}">
+                                <div class="item" th:each="e : ${resumeData['experience']}">
+                                    <strong><span class="editable" contenteditable="false" th:text="${e['role']}">Role</span></strong>
+                                    <div class="small"><em><span class="editable" contenteditable="false" th:text="${e['company']}">Company</span></em> —
+                                        <span class="editable" contenteditable="false" th:text="${e['duration']}">2024–Present</span></div>
+                                    <ul>
+                                        <li th:each="b : ${e['bullets']}"><span class="editable" contenteditable="false" th:text="${b}">Did thing</span></li>
+                                    </ul>
+                                    <div class="hr"></div>
+                                </div>
+                            </div>
+                            <!-- render (map) -->
+                            <div id="expWrap_sb_map" th:if="${resumeData['experience'] instanceof T(java.util.Map)}" class="item">
+                                <strong><span class="editable" contenteditable="false" th:text="${resumeData['experience']['role']}">Role</span></strong>
+                                <div class="small"><em><span class="editable" contenteditable="false" th:text="${resumeData['experience']['company']}">Company</span></em> —
+                                    <span class="editable" contenteditable="false" th:text="${resumeData['experience']['duration']}">2024–Present</span></div>
+                                <ul>
+                                    <li th:each="b : ${resumeData['experience']['bullets']}"><span class="editable" contenteditable="false" th:text="${b}">Did thing</span></li>
+                                </ul>
+                                <div class="hr"></div>
+                            </div>
+
+                            <h3>Education</h3>
+                            <!-- render (list) -->
+                            <div id="eduWrap_sb" th:if="${resumeData['education'] instanceof T(java.util.List)}">
+                                <div class="item" th:each="ed : ${resumeData['education']}">
+                                    <strong><span class="editable" contenteditable="false" th:text="${ed['degree']}">Degree</span></strong>
+                                    <div><em><span class="editable" contenteditable="false" th:text="${ed['school']}">School</span></em>,
+                                        <span class="editable" contenteditable="false" th:text="${ed['year']}">Year</span></div>
+                                    <div class="hr"></div>
+                                </div>
+                            </div>
+                            <!-- render (map) -->
+                            <div id="eduWrap_sb_map" th:if="${resumeData['education'] instanceof T(java.util.Map)}" class="item">
+                                <strong><span class="editable" contenteditable="false" th:text="${resumeData['education']['degree']}">Degree</span></strong>
+                                <div><em><span class="editable" contenteditable="false" th:text="${resumeData['education']['school']}">School</span></em>,
+                                    <span class="editable" contenteditable="false" th:text="${resumeData['education']['year']}">Year</span></div>
+                                <div class="hr"></div>
+                            </div>
+                        </section>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+</main>
+
+<script>
+    /* --------- INIT TEMPLATE SELECTOR --------- */
+    const TEMPLATES_SIDEBAR = new Set(['t6','t7','t8']);
+
+    function applyTemplate(t){
+        const card = document.getElementById('resumeCard');
+        for(let i=1;i<=10;i++) card.classList.remove('t'+i);
+        card.classList.add(t);
+
+        const accent = document.querySelector('.accent-bar');
+        if (accent) accent.style.display = (t==='t9') ? 'block' : 'none';
+
+        const useSidebar = TEMPLATES_SIDEBAR.has(t);
+        document.getElementById('topLayout').classList.toggle('hidden', useSidebar);
+        document.getElementById('sidebarLayout').classList.toggle('hidden', !useSidebar);
+
+        if (useSidebar) syncToSidebar();
+        else syncFromSidebar();
+
+        localStorage.setItem('resumeTemplate', t);
+    }
+
+    (function(){
+        const saved = localStorage.getItem('resumeTemplate') || 't1';
+        const sel = document.getElementById('templateSelect');
+        sel.value = saved;
+        applyTemplate(saved);
+    })();
+
+    /* --------- EDIT TOGGLE --------- */
+    function toggleEdit(on){
+        const ctx = document.getElementById('resumeCard');
+        const editables = ctx.querySelectorAll('.editable');
+        editables.forEach(el => el.setAttribute('contenteditable', on ? 'true' : 'false'));
+
+        const controls = ctx.querySelectorAll('.controls button, #addSkillBtn, #addExpBtn, #addEduBtn, #skillsList li > button, #expWrap li > button');
+        controls.forEach(btn => btn.classList.toggle('hidden', !on));
+
+        document.getElementById('editToggle').classList.toggle('hidden', on);
+        document.getElementById('saveToggle').classList.toggle('hidden', !on);
+    }
+
+    /* --------- SKILLS / EXPERIENCE / EDUCATION (TOP LAYOUT) --------- */
+    function addSkill(){
+        const li = document.createElement('li');
+        li.innerHTML = '<span class="editable" contenteditable="true">New skill</span> ' +
+            '<button class="danger small" onclick="removeLi(event)" title="Remove"><i class="fa-solid fa-xmark"></i></button>';
+        document.getElementById('skillsList').appendChild(li);
+        li.querySelector('span').focus();
+        if (isSidebarActive()) syncToSidebar();
+    }
+    function removeLi(e){
+        e.preventDefault();
+        const li = e.currentTarget.closest('li');
+        if (li) li.remove();
+        if (isSidebarActive()) syncToSidebar();
+    }
+    function addExperience(){
+        const wrap = document.getElementById('expWrap') || document.getElementById('expWrapMap') || document.getElementById('expWrap_sb') || document.getElementById('expWrap_sb_map');
+        // Always add into top layout list wrapper if present
+        const target = document.getElementById('expWrap') || document.getElementById('expWrapMap');
+        const block = document.createElement('div'); block.className='item';
+        block.innerHTML = `
+    <strong><span class="editable" contenteditable="true">Job Title</span></strong>
+    <div class="small"><em><span class="editable" contenteditable="true">Company</span></em> —
+      <span class="editable" contenteditable="true">2024–Present</span></div>
+    <ul>
+      <li><span class="editable" contenteditable="true">Key achievement or responsibility.</span>
+        <button class="danger small" onclick="removeLi(event)" title="Remove bullet"><i class="fa-solid fa-xmark"></i></button>
+      </li>
+    </ul>
+    <div class="controls">
+      <button class="ghost small" type="button" onclick="addBullet(this)"><i class="fa-solid fa-plus"></i> Bullet</button>
+      <button class="danger small" type="button" onclick="removeBlock(this, 'experience')"><i class="fa-regular fa-trash-can"></i> Remove Experience</button>
+    </div>
+    <div class="hr"></div>
+  `;
+        if (target) {
+            if (target.id === 'expWrapMap') {
+                // If we had a MAP rendering, switch to a list container
+                const newList = document.createElement('div');
+                newList.id = 'expWrap';
+                target.replaceWith(newList);
+                newList.appendChild(block);
+            } else {
+                target.insertBefore(block, document.getElementById('addExpBtn'));
+                if (!document.getElementById('addExpBtn')) target.appendChild(block);
+            }
+        }
+        if (isSidebarActive()) syncToSidebar();
+    }
+    function addBullet(btn){
+        const ul = btn.closest('.item').querySelector('ul');
+        const li = document.createElement('li');
+        li.innerHTML = '<span class="editable" contenteditable="true">Another bullet</span> ' +
+            '<button class="danger small" onclick="removeLi(event)" title="Remove bullet"><i class="fa-solid fa-xmark"></i></button>';
+        ul.appendChild(li);
+        li.querySelector('span').focus();
+        if (isSidebarActive()) syncToSidebar();
+    }
+    function removeBlock(btn, section){
+        const block = btn.closest('.item');
+        if (block) block.remove();
+        if (isSidebarActive()) syncToSidebar();
+    }
+    function addEducation(){
+        const target = document.getElementById('eduWrap') || document.getElementById('eduWrapMap');
+        const block = document.createElement('div'); block.className='item';
+        block.innerHTML = `
+    <strong><span class="editable" contenteditable="true">Degree</span></strong>
+    <div><em><span class="editable" contenteditable="true">School</span></em>,
+      <span class="editable" contenteditable="true">Year</span></div>
+    <div class="controls">
+      <button class="danger small" type="button" onclick="removeBlock(this, 'education')"><i class="fa-regular fa-trash-can"></i> Remove Education</button>
+    </div>
+    <div class="hr"></div>
+  `;
+        if (target) {
+            if (target.id === 'eduWrapMap') {
+                const newList = document.createElement('div');
+                newList.id = 'eduWrap';
+                target.replaceWith(newList);
+                newList.appendChild(block);
+            } else {
+                target.insertBefore(block, document.getElementById('addEduBtn'));
+                if (!document.getElementById('addEduBtn')) target.appendChild(block);
+            }
+        }
+        if (isSidebarActive()) syncToSidebar();
+    }
+
+    /* --------- CLEAR / EXPORT --------- */
+    function clearInput(){ document.querySelector('textarea[name="userDescription"]').value=''; }
+
+    function downloadPDF(){
+        try { toggleEdit(false); } catch(e){}
+        const element = document.querySelector('#resumeCard .resume-inner') || document.getElementById('resumeCard');
+        const opt = {
+            margin: 0.5,
+            filename: 'AI_Resume.pdf',
+            image: { type: 'jpeg', quality: 0.98 },
+            html2canvas: { scale: 2, useCORS: true },
+            jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' }
+        };
+        html2pdf().set(opt).from(element).save();
+    }
+
+    function downloadJSON(){
+        const data = collectResumeJSON();
+        const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'resume.json';
+        a.click();
+        URL.revokeObjectURL(a.href);
+    }
+
+    /* --------- COLLECT JSON (works for both layouts) --------- */
+    function collectResumeJSON(){
+        if (isSidebarActive()){
+            const skills = Array.from(document.querySelectorAll('#skillsChips .chip span'))
+                .map(x=>x.innerText.trim()).filter(Boolean);
+            return {
+                name: gi('name_sb'), email: gi('email_sb'), phone: gi('phone_sb'),
+                summary: gi('summary_sb'), skills,
+                experience: collectExpSidebar(), education: collectEduSidebar()
+            };
+        } else {
+            const skills = Array.from(document.querySelectorAll('#skillsList li span.editable'))
+                .map(x=>x.innerText.trim()).filter(Boolean);
+            return {
+                name: gi('name'), email: gi('email'), phone: gi('phone'),
+                summary: gi('summary'), skills,
+                experience: collectExpTop(), education: collectEduTop()
+            };
+        }
+    }
+    function collectExpTop(){
+        const items = [];
+        document.querySelectorAll('#expWrap .item').forEach(it=>{
+            const role = safeText(it.querySelector('strong .editable'));
+            const company = safeText(it.querySelector('.small em .editable'));
+            const duration = safeText(it.querySelector('.small span.editable'));
+            const bullets = Array.from(it.querySelectorAll('ul li .editable')).map(x=>x.innerText.trim()).filter(Boolean);
+            if(role || company || duration || bullets.length) items.push({role, company, duration, bullets});
+        });
+        // if list not found but MAP rendered, harvest from that single block
+        if (!items.length && document.querySelector('#expWrapMap')) {
+            const it = document.querySelector('#expWrapMap');
+            if (it){
+                const role = safeText(it.querySelector('strong .editable'));
+                const company = safeText(it.querySelector('.small em .editable'));
+                const duration = safeText(it.querySelector('.small span.editable'));
+                const bullets = Array.from(it.querySelectorAll('ul li .editable')).map(x=>x.innerText.trim()).filter(Boolean);
+                items.push({role, company, duration, bullets});
+            }
+        }
+        return items;
+    }
+    function collectEduTop(){
+        const items = [];
+        document.querySelectorAll('#eduWrap .item').forEach(it=>{
+            const degree = safeText(it.querySelector('strong .editable'));
+            const school = safeText(it.querySelector('div em .editable'));
+            const year = safeText(it.querySelector('div span.editable'));
+            if(degree || school || year) items.push({degree, school, year});
+        });
+        if (!items.length && document.querySelector('#eduWrapMap')) {
+            const it = document.querySelector('#eduWrapMap');
+            if (it){
+                const degree = safeText(it.querySelector('strong .editable'));
+                const school = safeText(it.querySelector('div em .editable'));
+                const year = safeText(it.querySelector('div span.editable'));
+                items.push({degree, school, year});
+            }
+        }
+        return items;
+    }
+    function collectExpSidebar(){
+        const items = [];
+        document.querySelectorAll('#expWrap_sb .item').forEach(it=>{
+            const role = safeText(it.querySelector('strong .editable'));
+            const company = safeText(it.querySelector('.small em .editable'));
+            const duration = safeText(it.querySelector('.small span.editable'));
+            const bullets = Array.from(it.querySelectorAll('ul li .editable')).map(x=>x.innerText.trim()).filter(Boolean);
+            if(role || company || duration || bullets.length) items.push({role, company, duration, bullets});
+        });
+        if (!items.length && document.querySelector('#expWrap_sb_map')){
+            const it = document.querySelector('#expWrap_sb_map');
+            const role = safeText(it.querySelector('strong .editable'));
+            const company = safeText(it.querySelector('.small em .editable'));
+            const duration = safeText(it.querySelector('.small span.editable'));
+            const bullets = Array.from(it.querySelectorAll('ul li .editable')).map(x=>x.innerText.trim()).filter(Boolean);
+            items.push({role, company, duration, bullets});
+        }
+        return items;
+    }
+    function collectEduSidebar(){
+        const items = [];
+        document.querySelectorAll('#eduWrap_sb .item').forEach(it=>{
+            const degree = safeText(it.querySelector('strong .editable'));
+            const school = safeText(it.querySelector('div em .editable'));
+            const year = safeText(it.querySelector('div span.editable'));
+            if(degree || school || year) items.push({degree, school, year});
+        });
+        if (!items.length && document.querySelector('#eduWrap_sb_map')){
+            const it = document.querySelector('#eduWrap_sb_map');
+            const degree = safeText(it.querySelector('strong .editable'));
+            const school = safeText(it.querySelector('div em .editable'));
+            const year = safeText(it.querySelector('div span.editable'));
+            items.push({degree, school, year});
+        }
+        return items;
+    }
+    function gi(id){ const el=document.getElementById(id); return el?el.innerText:'' }
+    function safeText(el){ return el?el.innerText.trim():'' }
+
+    /* --------- SIDEBAR LAYOUT SYNC --------- */
+    function isSidebarActive(){ return !document.getElementById('sidebarLayout').classList.contains('hidden'); }
+
+    function syncToSidebar(){
+        document.getElementById('name_sb').innerText = gi('name');
+        document.getElementById('email_sb').innerText = gi('email');
+        document.getElementById('phone_sb').innerText = gi('phone');
+        document.getElementById('summary_sb').innerText = gi('summary');
+
+        const chips = document.getElementById('skillsChips'); chips.innerHTML='';
+        document.querySelectorAll('#skillsList li span.editable').forEach(s=>{
+            const chip = document.createElement('span'); chip.className='chip';
+            chip.innerHTML = '<span class="editable" contenteditable="false">'+s.innerText+'</span>';
+            chips.appendChild(chip);
+        });
+
+        const expSB = document.getElementById('expWrap_sb'); if (expSB) expSB.innerHTML='';
+        document.querySelectorAll('#expWrap .item').forEach(src=>{
+            const role=safeText(src.querySelector('strong .editable'));
+            const company=safeText(src.querySelector('.small em .editable'));
+            const duration=safeText(src.querySelector('.small span.editable'));
+            const bullets=Array.from(src.querySelectorAll('ul li .editable')).map(x=>x.innerText.trim()).filter(Boolean);
+            const block=document.createElement('div'); block.className='item';
+            block.innerHTML = `
+      <strong><span class="editable" contenteditable="false">${role||'Role'}</span></strong>
+      <div class="small"><em><span class="editable" contenteditable="false">${company||'Company'}</span></em> —
+        <span class="editable" contenteditable="false">${duration||'2024–Present'}</span></div>
+      <ul>${bullets.map(b=>`<li><span class="editable" contenteditable="false">${b}</span></li>`).join('')}</ul>
+      <div class="hr"></div>
+    `;
+            if (expSB) expSB.appendChild(block);
+        });
+
+        const eduSB = document.getElementById('eduWrap_sb'); if (eduSB) eduSB.innerHTML='';
+        document.querySelectorAll('#eduWrap .item').forEach(src=>{
+            const degree=safeText(src.querySelector('strong .editable'));
+            const school=safeText(src.querySelector('div em .editable'));
+            const year=safeText(src.querySelector('div span.editable'));
+            const block=document.createElement('div'); block.className='item';
+            block.innerHTML = `
+      <strong><span class="editable" contenteditable="false">${degree||'Degree'}</span></strong>
+      <div><em><span class="editable" contenteditable="false">${school||'School'}</span></em>,
+        <span class="editable" contenteditable="false">${year||'Year'}</span></div>
+      <div class="hr"></div>
+    `;
+            if (eduSB) eduSB.appendChild(block);
+        });
+    }
+    function syncFromSidebar(){ /* top layout is primary */ }
+</script>
+</body>
+</html>
